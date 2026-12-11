@@ -22,9 +22,21 @@ func TestComputeTransformMatrixIdentity(t *testing.T) {
 func TestComputeTransformMatrixRotate(t *testing.T) {
 	ops := []TransformOp{{Type: "rotate", Values: [2]float64{90, 0}}}
 	a, b, c, d, _, _ := ComputeTransformMatrix(ops)
-	// cos(90°) ≈ 0, sin(90°) ≈ 1
-	if !approxEq(a, 0, 1e-9) || !approxEq(b, 1, 1e-9) || !approxEq(c, -1, 1e-9) || !approxEq(d, 0, 1e-9) {
+	// CSS 90 degrees is clockwise on screen; in the y-up PDF matrix that is
+	// cos = 0, sin = -1.
+	if !approxEq(a, 0, 1e-9) || !approxEq(b, -1, 1e-9) || !approxEq(c, 1, 1e-9) || !approxEq(d, 0, 1e-9) {
 		t.Errorf("rotate(90): got [%f %f %f %f]", a, b, c, d)
+	}
+}
+
+func TestComputeTransformMatrixRotateFollowsCSSDirection(t *testing.T) {
+	// A negative CSS angle turns counter-clockwise. The PDF matrix is y-up,
+	// so the right edge of rotate(-30deg) must move up: b > 0.
+	ops := []TransformOp{{Type: "rotate", Values: [2]float64{-30, 0}}}
+	a, b, c, d, _, _ := ComputeTransformMatrix(ops)
+	if !approxEq(a, math.Cos(30*math.Pi/180), 1e-9) || !approxEq(b, math.Sin(30*math.Pi/180), 1e-9) ||
+		!approxEq(c, -math.Sin(30*math.Pi/180), 1e-9) || !approxEq(d, math.Cos(30*math.Pi/180), 1e-9) {
+		t.Errorf("rotate(-30): got [%f %f %f %f]", a, b, c, d)
 	}
 }
 
@@ -47,7 +59,7 @@ func TestComputeTransformMatrixTranslate(t *testing.T) {
 func TestComputeTransformMatrixSkewX(t *testing.T) {
 	ops := []TransformOp{{Type: "skewX", Values: [2]float64{45, 0}}}
 	a, b, c, d, _, _ := ComputeTransformMatrix(ops)
-	// tan(45°) = 1
+	// tan(45Â°) = 1
 	if !approxEq(a, 1, 1e-9) || !approxEq(b, 0, 1e-9) || !approxEq(c, 1, 1e-9) || !approxEq(d, 1, 1e-9) {
 		t.Errorf("skewX(45): got [%f %f %f %f]", a, b, c, d)
 	}
@@ -56,7 +68,7 @@ func TestComputeTransformMatrixSkewX(t *testing.T) {
 func TestComputeTransformMatrixSkewY(t *testing.T) {
 	ops := []TransformOp{{Type: "skewY", Values: [2]float64{45, 0}}}
 	a, b, c, d, _, _ := ComputeTransformMatrix(ops)
-	// tan(45°) = 1
+	// tan(45Â°) = 1
 	if !approxEq(a, 1, 1e-9) || !approxEq(b, 1, 1e-9) || !approxEq(c, 0, 1e-9) || !approxEq(d, 1, 1e-9) {
 		t.Errorf("skewY(45): got [%f %f %f %f]", a, b, c, d)
 	}
@@ -69,9 +81,9 @@ func TestComputeTransformMatrixMultiple(t *testing.T) {
 		{Type: "scale", Values: [2]float64{2, 2}},
 	}
 	a, b, c, d, _, _ := ComputeTransformMatrix(ops)
-	// rotate(90): [0 1 -1 0] * scale(2,2): [2 0 0 2]
-	// result: [0*2+1*0, 0*0+1*2, -1*2+0*0, -1*0+0*2] = [0 2 -2 0]
-	if !approxEq(a, 0, 1e-9) || !approxEq(b, 2, 1e-9) || !approxEq(c, -2, 1e-9) || !approxEq(d, 0, 1e-9) {
+	// rotate(90): [0 -1 1 0] * scale(2,2): [2 0 0 2]
+	// result: [0*2-1*0, 0*0-1*2, 1*2+0*0, 1*0+0*2] = [0 -2 2 0]
+	if !approxEq(a, 0, 1e-9) || !approxEq(b, -2, 1e-9) || !approxEq(c, 2, 1e-9) || !approxEq(d, 0, 1e-9) {
 		t.Errorf("rotate(90)+scale(2,2): got [%f %f %f %f]", a, b, c, d)
 	}
 }

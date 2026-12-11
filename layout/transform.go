@@ -27,7 +27,9 @@ func ComputeTransformMatrix(ops []TransformOp) (a, b, c, d, e, f float64) {
 		var oa, ob, oc, od, oe, of float64
 		switch op.Type {
 		case "rotate":
-			rad := op.Values[0] * math.Pi / 180
+			// CSS angles are clockwise on screen. PDF matrices use y-up
+			// coordinates, so the angle is negated to keep the CSS direction.
+			rad := -op.Values[0] * math.Pi / 180
 			cos := math.Cos(rad)
 			sin := math.Sin(rad)
 			oa, ob, oc, od, oe, of = cos, sin, -sin, cos, 0, 0
